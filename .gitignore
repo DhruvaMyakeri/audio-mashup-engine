@@ -1,0 +1,7 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+mashup.wav
+*.mp3
+*.wav
