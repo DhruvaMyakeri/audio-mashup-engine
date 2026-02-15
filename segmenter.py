@@ -1,37 +1,33 @@
 import numpy as np
-import librosa
 
 
 def segment_song(features, beats_per_bar=4, bars_per_segment=4):
-    beat_times = features["beat_times"]
-    rms = features["rms"]
-    chroma = features["chroma"]
-    mfcc = features["mfcc"]
-    sr = features["sr"]
 
     beats_per_segment = beats_per_bar * bars_per_segment
+    total_beats = features["chroma"].shape[1]
+
     segments = []
 
-    for i in range(0, len(beat_times) - beats_per_segment, beats_per_segment):
-        start_time = beat_times[i]
-        end_time = beat_times[i + beats_per_segment]
+    for i in range(0, total_beats - beats_per_segment, beats_per_segment):
 
-        start_frame = librosa.time_to_frames(start_time, sr=sr)
-        end_frame = librosa.time_to_frames(end_time, sr=sr)
+        end = i + beats_per_segment
 
-        if end_frame <= start_frame:
-            continue
+        energy_avg = np.mean(features["rms"][i:end])
+        chroma_avg = np.mean(features["chroma"][:, i:end], axis=1)
+        mfcc_avg = np.mean(features["mfcc"][:, i:end], axis=1)
+        contrast_avg = np.mean(features["contrast"][:, i:end], axis=1)
 
-        energy_avg = np.mean(rms[start_frame:end_frame])
-        chroma_avg = np.mean(chroma[:, start_frame:end_frame], axis=1)
-        mfcc_avg = np.mean(mfcc[:, start_frame:end_frame], axis=1)
+        vocal_density = np.mean(features["vocal_mask"][i:end])
+        is_vocal_heavy = vocal_density > 0.5
 
         segments.append({
-            "start": start_time,
-            "end": end_time,
+            "beat_start": i,
+            "beat_end": end,
             "energy": energy_avg,
             "chroma": chroma_avg,
-            "mfcc": mfcc_avg
+            "mfcc": mfcc_avg,
+            "contrast": contrast_avg,
+            "is_vocal_heavy": is_vocal_heavy
         })
 
     return segments

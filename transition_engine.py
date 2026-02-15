@@ -3,20 +3,6 @@ import soundfile as sf
 import librosa
 
 
-def equal_power_fade(length):
-    t = np.linspace(0, 1, length)
-    fade_out = np.cos(t * np.pi / 2)
-    fade_in = np.sin(t * np.pi / 2)
-    return fade_out, fade_in
-
-
-def find_first_beat_in_segment(beat_times, segment_start):
-    for beat in beat_times:
-        if beat >= segment_start:
-            return beat
-    return segment_start
-
-
 def build_transition(featuresA, featuresB, segA, segB, output_file="mashup.wav"):
 
     yA = featuresA["y"]
@@ -29,22 +15,26 @@ def build_transition(featuresA, featuresB, segA, segB, output_file="mashup.wav")
     beatsA = featuresA["beat_times"]
     beatsB = featuresB["beat_times"]
 
-    # === ALIGN BEATS FIRST ===
-    beatA_time = find_first_beat_in_segment(beatsA, segA["start"])
-    beatB_time = find_first_beat_in_segment(beatsB, segB["start"])
+    # === Convert Beat Indices to Time ===
+    startA_time = beatsA[segA["beat_start"]]
+    endA_time = beatsA[min(segA["beat_end"], len(beatsA) - 1)]
 
-    startA = int(beatA_time * sr)
-    startB = int(beatB_time * sr)
+    startB_time = beatsB[segB["beat_start"]]
+    endB_time = beatsB[min(segB["beat_end"], len(beatsB) - 1)]
 
-    endA = int(segA["end"] * sr)
-    endB = int(segB["end"] * sr)
+    startA = int(startA_time * sr)
+    endA = int(endA_time * sr)
 
+    startB = int(startB_time * sr)
+    endB = int(endB_time * sr)
+
+    # === Split Audio ===
     partA = yA[:startA]
 
     segmentA = yA[startA:endA]
     segmentB = yB[startB:endB]
 
-    # === STRETCH ONLY TRANSITION SEGMENT ===
+    # === Stretch ONLY transition segment of B ===
     stretch_factor = tempoA / tempoB
     stretch_factor = max(0.9, min(1.1, stretch_factor))
 
@@ -55,19 +45,35 @@ def build_transition(featuresA, featuresB, segA, segB, output_file="mashup.wav")
     segmentA = segmentA[:min_len]
     segmentB = segmentB[:min_len]
 
-    # Loudness match segment only
+    # === Loudness Match Transition Segment ===
     rmsA = np.sqrt(np.mean(segmentA**2))
     rmsB = np.sqrt(np.mean(segmentB**2))
+
     if rmsB > 0:
         segmentB *= (rmsA / rmsB)
 
-    fade_out, fade_in = equal_power_fade(min_len)
-    blended = segmentA * fade_out + segmentB * fade_in
+    # === Smooth Crossfade ===
+    crossfade_seconds = 3.5
+    crossfade_samples = min(int(crossfade_seconds * sr), min_len)
 
-    # After blend → continue original B (NOT stretched)
+    A_main = segmentA[:-crossfade_samples]
+    A_fade = segmentA[-crossfade_samples:]
+
+    B_fade = segmentB[:crossfade_samples]
+    B_main = segmentB[crossfade_samples:]
+
+    t = np.linspace(0, 1, crossfade_samples)
+
+    fade_out = (1 - t)**1.4
+    fade_in = t**1.4
+
+    blended_fade = A_fade * fade_out + B_fade * fade_in
+    blended_segment = np.concatenate([A_main, blended_fade, B_main])
+
+    # === Continue With Rest of B ===
     partB = yB[endB:]
 
-    final_audio = np.concatenate([partA, blended, partB])
+    final_audio = np.concatenate([partA, blended_segment, partB])
 
     sf.write(output_file, final_audio, sr)
 

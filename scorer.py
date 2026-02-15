@@ -5,17 +5,17 @@ def cosine_similarity(a, b):
     na = np.linalg.norm(a)
     nb = np.linalg.norm(b)
     if na == 0 or nb == 0:
-        return 0
+        return 0.0
     return np.dot(a, b) / (na * nb)
 
 
-def tempo_similarity(tempoA, tempoB):
-    diff = abs(tempoA - tempoB)
-    return np.exp(-diff / 15)  # slightly stricter
+def tempo_similarity(tA, tB):
+    diff = abs(tA - tB)
+    return np.exp(-diff / 10)
 
 
 def energy_similarity(eA, eB):
-    return np.exp(-abs(eA - eB) * 8)
+    return np.exp(-abs(eA - eB) * 5)
 
 
 def score_segments(segmentsA, segmentsB, tempoA, tempoB):
@@ -23,23 +23,28 @@ def score_segments(segmentsA, segmentsB, tempoA, tempoB):
     scores = []
     t_sim = tempo_similarity(tempoA, tempoB)
 
-    safeA = segmentsA[:-2]
-    safeB = segmentsB[:-2]
+    for i, segA in enumerate(segmentsA):
 
-    for i, segA in enumerate(safeA):
-        for j, segB in enumerate(safeB):
+        # RULE: Never transition while A is vocal-heavy
+        if segA["is_vocal_heavy"]:
+            continue
 
-            e_sim = energy_similarity(segA["energy"], segB["energy"])
+        for j, segB in enumerate(segmentsB):
+
             h_sim = cosine_similarity(segA["chroma"], segB["chroma"])
             m_sim = cosine_similarity(segA["mfcc"], segB["mfcc"])
+            c_sim = cosine_similarity(segA["contrast"], segB["contrast"])
+            e_sim = energy_similarity(segA["energy"], segB["energy"])
 
             total = (
                 0.30 * h_sim +
-                0.25 * e_sim +
-                0.25 * t_sim +
-                0.20 * m_sim
+                0.20 * m_sim +
+                0.15 * c_sim +
+                0.20 * e_sim +
+                0.15 * t_sim
             )
 
             scores.append((i, j, total))
 
     return scores
+

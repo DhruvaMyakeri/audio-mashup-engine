@@ -20,6 +20,9 @@ def main():
     segmentsA = segment_song(featuresA)
     segmentsB = segment_song(featuresB)
 
+    print(f"Segments A: {len(segmentsA)}")
+    print(f"Segments B: {len(segmentsB)}")
+
     scores = score_segments(
         segmentsA,
         segmentsB,
@@ -29,9 +32,9 @@ def main():
 
     chosen_i, chosen_j, chosen_score = select_best_transition(scores)
 
-    print("\n--- CHOSEN TRANSITION ---")
-    print(f"Segment A index: {chosen_i}")
-    print(f"Segment B index: {chosen_j}")
+    print("\n--- FINAL TRANSITION ---")
+    print(f"A segment: {chosen_i}")
+    print(f"B segment: {chosen_j}")
     print(f"Score: {chosen_score:.4f}")
 
     segA = segmentsA[chosen_i]

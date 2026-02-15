@@ -1,18 +1,22 @@
 import numpy as np
 
 
-def softmax_sampling(top_scores, temperature=0.5):
-    scores = np.array([s[2] for s in top_scores])
+def select_best_transition(scores, threshold=0.80, top_k=10):
 
-    scaled = scores / temperature
-    exp_scores = np.exp(scaled - np.max(scaled))
-    probs = exp_scores / np.sum(exp_scores)
+    if not scores:
+        raise ValueError("No valid transition pairs found.")
+
+    scores_sorted = sorted(scores, key=lambda x: x[2], reverse=True)
+
+    best_score = scores_sorted[0][2]
+
+    if best_score < threshold:
+        print("Match below threshold. Using best available.")
+        return scores_sorted[0]
+
+    top_scores = scores_sorted[:top_k]
+    probs = np.array([s[2] for s in top_scores])
+    probs = probs / np.sum(probs)
 
     idx = np.random.choice(len(top_scores), p=probs)
     return top_scores[idx]
-
-
-def select_best_transition(scores, top_k=8, temperature=0.5):
-    scores_sorted = sorted(scores, key=lambda x: x[2], reverse=True)
-    top_scores = scores_sorted[:top_k]
-    return softmax_sampling(top_scores, temperature)
